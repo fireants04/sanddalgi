@@ -259,10 +259,10 @@ def render_audio(fn):
     wn = rng.standard_normal(n)
     br = np.cumsum(wn); br -= np.convolve(br, np.ones(4800)/4800, 'same'); br /= np.abs(br).max()
     gust = 1 + .6*np.sin(2*math.pi*t*.6)
-    out += br*(.06 + .22*sto*gust)                                                 # 바람 (소나기 때 거세게)
-    hiss = lp(wn, 10) - lp(wn, 120); out += hiss*.12*sto + lp(wn, 200)*.6*sto      # 부드러운 빗소리 (컷 3과 같은 결)
+    out += br*(.06 + .03*sto*gust)                                                 # 바람 (소나기 때 조금만 세게)
+    hiss = lp(wn, 10) - lp(wn, 120); out += hiss*.07*sto + lp(wn, 200)*.2*sto      # 약하고 부드러운 빗소리
     rs = rng.standard_normal(n)*(rng.uniform(size=n) < .03); rs = lp(rs, 20)
-    out += rs/np.abs(rs).max()*(.03 + .12*sto*gust)                                # 잎 사각거림
+    out += rs/np.abs(rs).max()*(.03 + .04*sto*gust)                                # 잎 사각거림
     cr_ = np.zeros(n)                                                              # 밤: 풀벌레
     for i in range(0, n, int(.42*SR)):
         L = int(.16*SR); tt = np.arange(L)/SR
