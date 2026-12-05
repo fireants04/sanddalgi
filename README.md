@@ -20,6 +20,7 @@
 | `video/cut6.mp4` | 컷 6 "꽃" 영상 (8초, 24fps, 소리 포함) |
 | `video/cut7.mp4` | 컷 7 "열매" 영상 (8초, 24fps, 소리 포함) |
 | `video/cut8.mp4` | 컷 8 "다시 만나다" 영상 (6초, 24fps, 소리 포함) |
+| `video/cut9.mp4` | 컷 9 "다시, 처음" 영상 (5초, 24fps, 소리 포함) |
 
 ## 다시 그리기
 
@@ -46,6 +47,7 @@ python3 video_cut5.py
 python3 video_cut6.py
 python3 video_cut7.py
 python3 video_cut8.py
+python3 video_cut9.py
 ```
 
 ## 코드 구성
@@ -62,5 +64,6 @@ python3 video_cut8.py
 | `video_cut6.py` | 컷 6 클라이맥스(봉오리, 멈춤, 연달아 피는 꽃, 금빛 햇살과 꽃가루, 벌)와 자연음 합성 |
 | `video_cut7.py` | 컷 7 애니메이션(꽃잎이 흩날리고 열매가 맺혀 빨갛게 익음, 햇빛 반짝)과 자연음 합성 |
 | `video_cut8.py` | 컷 8 애니메이션(날아와 앉고, 가시를 피해 깡충, 산딸기를 콕 따 먹음)과 자연음 합성 |
+| `video_cut9.py` | 컷 9 애니메이션(노을 속으로 날아가며 "퐁", 씨앗 똥이 언덕에 떨어짐, 종이색→검정 페이드)과 자연음 합성 |
 
 참새나 산딸기 모양을 `lib.py`에서 고치면 모든 컷에 함께 반영됩니다.
