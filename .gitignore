@@ -1,5 +1,5 @@
 __pycache__/
 *.pyc
-video/frames/
+video/frames*/
 video/*.wav
 sanddalgi.zip
