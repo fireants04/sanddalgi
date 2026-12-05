@@ -101,24 +101,49 @@ def bird_state(d):
         p['juice'] = True; p['happy'] = d >= GULP_F + 8
     return p
 
-# 잔가지에 매달린 목표 산딸기 (위에서 내려온 다른 줄기)
-TWIG = cr([(1820, -60), (1620, 90), (1420, 210), (1270, 282)], n=16)
+# 오른쪽 화면 밖에서 참새 머리 높이로 뻗어 온 줄기와, 거기 매달린 목표 산딸기
+TWIG = cr([(2140, 452), (1900, 418), (1660, 392), (1440, 370), (1300, 352), (1200, 346)], n=22)
+def ix(x): return int(np.argmin(np.abs(TWIG[:, 0] - x)))
+ATT = ix(1290)                                        # 꼭지가 달린 곳
+def twig_amp(d):
+    if d >= PECK_F:                                   # 따는 순간 줄기가 당겨졌다 튕겨 출렁
+        return 16*math.exp(-(d - PECK_F)/8)*math.cos(2*math.pi*(d - PECK_F)/9)
+    return 2.5*math.sin(d*.18)
+
 def twig_draw(k, d):
-    if d >= PECK_F:                                    # 따이고 나면 잔가지가 튕겨 출렁
-        a = 18*math.exp(-(d - PECK_F)/8)*math.cos(2*math.pi*(d - PECK_F)/9)
-    else:
-        a = 3*math.sin(d*.18)
-    u = np.linspace(0, 1, len(TWIG)); tw = TWIG + np.stack([u**2*a*.5, -u**2*abs(a)*.3 + u**2*a*.4], 1)
-    branch(k, tw, np.linspace(14, 9, len(tw)), 870, base='#9a4f46', shade='#6a3440', lit='#d58a72', grain='#6a3a3a', thorns=6, thorn_col='#c9776a')
-    leaf3(k, *tw[5], -2.6, 150, 871); leaf3(k, *tw[9], .3, 130, 872)
-    tip = tw[-1]
-    sway = .05*math.sin(d*.2) + (a*.006 if d >= PECK_F else 0)
-    hang = tip + np.array([math.sin(sway)*120, 120*math.cos(sway)])
-    k.set_source_rgba(*hexc('#7f9e55')); ribbon(k, cr([tip, tip + (hang - tip)*.5 + np.array([10, 0]), hang], n=8), 6, 4, t0=0, t1=0, seed=873)
-    k.set_source_rgba(*INK); ribbon(k, cr([tip, hang], n=6) + np.array([3, 0]), 1.3, t0=.05, t1=.3, seed=874)
-    if d < PECK_F:
-        berry(k, hang[0], hang[1] + 32, 32, 1.0, 875, ang=-sway)
+    a = twig_amp(d)
+    u = (TWIG[0, 0] - TWIG[:, 0])/(TWIG[0, 0] - TWIG[-1, 0])   # 뿌리(오른쪽) 0 -> 끝 1
+    tw = TWIG + np.stack([np.zeros_like(u), u**2*a], 1)
+    # 줄기 뒤쪽 잎
+    for (x_, ang, sz, sd) in [(1980, -2.0, 170, 871), (1720, -1.3, 150, 872), (1480, 1.9, 140, 873), (1840, 2.2, 150, 868)]:
+        leaf3(k, *tw[ix(x_)], ang + .02*a, sz, sd)
+    branch(k, tw, np.linspace(20, 9, len(tw)), 870, base='#9a4f46', shade='#6a3440', lit='#d58a72', grain='#6a3a3a', thorns=34, thorn_col='#c9776a')
+    # 줄기 앞쪽 잎과 끝의 어린잎
+    for (x_, ang, sz, sd) in [(1900, 1.2, 160, 874), (1600, -2.3, 130, 875), (1380, -1.9, 110, 876), (2060, .9, 150, 869)]:
+        leaf3(k, *tw[ix(x_)], ang + .02*a, sz, sd)
+    dv = tw[-1] - tw[-3]; leaf(k, *tw[-1], math.atan2(dv[1], dv[0]) - .3, 70, 877, young=True)
+    top = tw[ATT]
+    sway = .06*math.sin(d*.2) + (a*.01 if d >= PECK_F else 0)
+    if d < PECK_F:                                    # 매달린 산딸기
+        hang = top + np.array([-10 + math.sin(sway)*50, 50*math.cos(sway)])
+        k.set_source_rgba(*hexc('#7f9e55')); ribbon(k, cr([top, top + (hang - top)*.5 + np.array([-6, 0]), hang], n=8), 7, 5, t0=0, t1=0, seed=878)
+        k.set_source_rgba(*INK); ribbon(k, cr([top, hang], n=6) + np.array([3, 0]), 1.3, t0=.05, t1=.3, seed=879)
+        berry(k, hang[0], hang[1] + 32, 32, 1.0, 885, ang=-sway)
         return (hang[0], hang[1] + 32)
+    # 따인 뒤: 꺾인 꼭지 끝에 꽃받침과 하얀 속심(산딸기를 따면 줄기에 남는 부분)이 남아 흔들린다
+    hang = top + np.array([-10 + math.sin(sway)*44, 44*math.cos(sway)])
+    k.set_source_rgba(*hexc('#7f9e55')); ribbon(k, cr([top, top + (hang - top)*.5 + np.array([-6, 0]), hang], n=8), 7, 5, t0=0, t1=0, seed=878)
+    k.set_source_rgba(*INK); ribbon(k, cr([top, hang], n=6) + np.array([3, 0]), 1.3, t0=.05, t1=.3, seed=879)
+    k.save(); k.translate(*hang); k.rotate(-sway)
+    core = cr([(-9, 2), (-7, 14), (-3, 24), (0, 27), (3, 24), (7, 14), (9, 2)], n=5, closed=True)
+    cel_shape(k, None, '#f3ead2', '#d9c6a0', off=(3, -3), sp=core); ink_closed(k, core, 1.4, 886, 1)
+    for i in range(4):                                # 속심의 작은 점들 (알갱이가 붙어 있던 자리)
+        k.set_source_rgba(*hexc('#c9a978')); k.arc(-3 + (i % 2)*6, 9 + i*4, 1.3, 0, 2*math.pi); k.fill()
+    for i, ang in enumerate((-2.6, -1.9, -1.2, -.55)):  # 뒤로 젖혀진 꽃받침
+        sep = cr([(0, 2), (math.cos(ang + .25)*10, 2 + math.sin(ang + .25)*6), (math.cos(ang)*18, 2 - abs(math.sin(ang))*4 + 6), (math.cos(ang - .25)*10, 2 + math.sin(ang - .25)*6)], n=4, closed=True)
+        k.set_source_rgba(*hexc('#86a85a')); path(k, sep); k.fill(); k.set_source_rgba(*INK); ribbon(k, sep, 1.0, t0=.05, t1=.05, seed=887 + i)
+    k.set_source_rgba(*hexc('#c8303a', .7)); k.arc(2, 22, 2.2, 0, 2*math.pi); k.fill()   # 빨간 즙 한 점
+    k.restore()
     return None
 
 def draw_frame(k, d):
