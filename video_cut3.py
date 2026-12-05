@@ -1,7 +1,7 @@
 """산딸기 - 컷 3 "씨앗" 영상 (6초, 24fps, 소리 포함).
-봄비가 똥 위로 떨어지고, 빗물이 흙으로 스며들어 씨앗까지 내려간다.
-씨앗이 물을 머금고 부풀다가 껍질이 톡 갈라지며 뿌리가 나온다.
-카메라는 땅 위에서 시작해 빗물을 따라 땅속으로 천천히 내려간다 (1컷).
+새가 똥을 싼 바로 그 자리. 봄비가 똥을 씻어내리며 그 속의 씨앗이 비를 맞는다.
+씨앗이 물을 머금고 부풀다가 껍질이 톡 갈라지고, 뿌리는 흙 속으로, 싹은 위로 자란다.
+카메라는 똥 자리 가까이에서 아주 천천히 다가간다 (1컷).
 씨앗·뿌리·물방울·똥은 2컷(두 프레임마다 새 그림), 비와 튀는 물은 1컷.
 사용법: python3 video_cut3.py  ->  video/cut3.mp4"""
 import os, math, wave, subprocess, shutil
@@ -13,12 +13,14 @@ from video_cut2 import ease, lerp, keyed
 FPS, N = 24, 144
 OUT = 'video'; FR = os.path.join(OUT, 'frames3')
 GY = 560
-SX, SY = 1010, 840                 # 씨앗 중심
-L_ = 2.6
-
-SOAK0, SWELL0 = 24, 50             # 스며들기 시작, 씨앗이 부풀기 시작
-SHAKE_F, CRACK_F, POP_F = 92, 104, 114
-ROOT_END = 140
+L_ = 1.05
+PX = 1000                          # 똥 한가운데
+SX, SY = 1048, GY - 26 - 20*L_     # 씨앗 중심: 똥 속에 반쯤 묻힘, 땅 위
+SWELL0 = 30                        # 씨앗이 물을 머금기 시작
+SHAKE_F, CRACK_F, POP_F = 70, 80, 88
+ROOT_END = 116
+SPROUT_F = 100
+SPROUT_HITS = [124]
 
 def mixh(a, b, t):
     return '#' + ''.join(f'{int(round(v*255)):02x}' for v in mixc(a, b, t)[:3])
@@ -61,7 +63,7 @@ def static_layers():
     q = np.random.default_rng(370)
     for i in range(38):
         x, y = q.uniform(0, W), q.uniform(GY+30, H+20); rr = q.uniform(8, 32)
-        if abs(x-SX) < 210 and abs(y-SY) < 150: continue
+        if abs(x-SX-40) < 170 and y < GY + 330: continue
         pts = [(x + rr*q.uniform(.8, 1.25)*math.cos(a_), y + rr*.7*q.uniform(.8, 1.2)*math.sin(a_)) for a_ in np.linspace(0, 2*math.pi, 7)[:-1]]
         sp = cel_shape(k, pts, q.choice(['#8c7a6c', '#7a6a62', '#9a8676', '#6f625e']), '#4c3f42', off=(rr*.25, -rr*.25), rim='#b3a090', rim_off=(-rr*.12, rr*.15), n=6)
         ink_closed(k, sp, 1.6, 371+i, 1)
@@ -74,12 +76,11 @@ def static_layers():
     cp, ca = cel_down(cs)
     return over(img, cp, ca), puddles
 
-# ------------------------------------------------------------------ 카메라: 땅 위 -> 땅속 (1컷)
+# ------------------------------------------------------------------ 카메라: 똥 자리 가까이, 아주 천천히 다가간다 (1컷)
 def cam(f):
-    u = ease(min(1, max(0, (f - 30)/72)))
-    z = lerp(1.45, 1.13, u)
-    cx = lerp(1010, 1030, u)
-    cy = lerp(H/(2*1.45) + 2, H - H/(2*1.13), u)
+    u = ease(f/(N - 1))
+    z = lerp(1.85, 2.05, u)
+    cx, cy = lerp(1020, 1050, u), lerp(GY + 10, GY - 10, u)
     cy = min(max(cy, H/(2*z)), H - H/(2*z))
     return z, cx, cy
 
@@ -88,131 +89,183 @@ def cam_apply(img, f):
     M = np.float32([[z, 0, W/2 - z*cx], [0, z, H/2 - z*cy]])
     return cv2.warpAffine(img, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 
-# ------------------------------------------------------------------ 빗물 방울 (흙 속)
-PATHS = [cr(p, n=10) for p in [[(950, GY), (930, 640), (960, 720), (975, 770)],
-                               [(1010, GY), (1030, 650), (1005, 720), (1010, 760)],
-                               [(1080, GY), (1100, 660), (1070, 740), (1050, 780)]]]
-TRAVEL = 30
-DROPS = [(pi, t0) for pi in range(3) for t0 in range(SOAK0 + pi*3, 100, 9)]   # (길, 출발 프레임)
-ARRIVALS = sorted(t0 + TRAVEL for _, t0 in DROPS)
+# ------------------------------------------------------------------ 흙으로 스며드는 빗물
+PATHS = [cr(p, n=10) for p in [[(SX - 120, GY), (SX - 130, GY + 60), (SX - 105, GY + 130)],
+                               [(SX - 40, GY), (SX - 20, GY + 70), (SX - 35, GY + 150)],
+                               [(SX + 130, GY), (SX + 150, GY + 80), (SX + 125, GY + 160)]]]
+TRAVEL = 26
+DROPS = [(pi, t0) for pi in range(3) for t0 in range(14 + pi*4, 120, 11)]
 
 def drops(k, d):
     for pi, t0 in DROPS:
         u = (d - t0)/TRAVEL
         if not 0 <= u <= 1: continue
-        pp = PATHS[pi]; t = u**1.4
+        pp = PATHS[pi]; t = u**1.3
         x, y = pp[int(t*(len(pp)-1))]
-        rr = (7.5 - t*3)*min(1, u*5)                  # 흙에서 스며 나오며 맺힌다
-        a = .95*min(1, (1 - u)*5)                     # 씨앗에 닿으며 스며든다
+        rr = 5.5*min(1, u*5)*(1 - .4*t); a = .9*min(1, (1 - u)*4)
         k.save(); k.translate(x, y); k.scale(1, 1.12)
         k.set_source_rgba(*hexc('#a9c8e2')[:3], a); k.arc(0, 0, rr, 0, 2*math.pi); k.fill()
         k.set_source_rgba(1, 1, 1, a); k.arc(-rr*.35, -rr*.35, rr*.35, 0, 2*math.pi); k.fill()
-        k.set_source_rgba(*INK[:3], .6*a); k.set_line_width(1.2); k.arc(0, 0, rr, 0, 2*math.pi); k.stroke()
+        k.set_source_rgba(*INK[:3], .6*a); k.set_line_width(1.1); k.arc(0, 0, rr, 0, 2*math.pi); k.stroke()
         k.restore()
 
 def wet(d):
-    return ease(min(1, max(0, (d - SWELL0)/50)))
+    return ease(min(1, max(0, (d - SWELL0)/40)))
 
-# ------------------------------------------------------------------ 씨앗
+# ------------------------------------------------------------------ 씨앗 (똥 속, 땅 위)
+SANG = .12
 CRACK = np.array([(50*L_, -4*L_), (36*L_, -10*L_), (28*L_, 2*L_), (16*L_, -4*L_), (6*L_, 6*L_)])
 SHELL = cr([(-48*L_, 0), (-34*L_, -26*L_), (0, -34*L_), (36*L_, -24*L_), (50*L_, 0), (36*L_, 24*L_), (0, 32*L_), (-34*L_, 24*L_)], n=8, closed=True)
-ROOT = cr([(1128, 862), (1162, 905), (1166, 960), (1150, 1006), (1166, 1040)], n=12)
+def at_seed(px, py):                                  # 씨앗 좌표 -> 화면 좌표
+    c_, s_ = math.cos(SANG), math.sin(SANG)
+    return SX + px*c_ - py*s_, SY + px*s_ + py*c_
+RB = at_seed(46*L_, 10*L_)                            # 뿌리가 나오는 곳 (아래쪽 끝)
+ROOT = cr([RB, (RB[0] + 22, GY + 10), (RB[0] + 10, GY + 90), (RB[0] + 30, GY + 170), (RB[0] + 18, GY + 250)], n=12)
+SB = at_seed(30*L_, -22*L_)                           # 싹이 나오는 곳 (위쪽 금)
+SEED_HITS = [40, 66]                                  # 씨앗 위로 떨어지는 굵은 빗방울
 
 def seed_scale(d):
-    s = 1 + .055*wet(d)
-    for a in ARRIVALS:                                # 물방울을 꿀꺽 삼킬 때마다 살짝 부풂
-        if a >= SWELL0 and 0 <= d - a < 8: s += .018*math.sin(math.pi*(d - a)/8)
-    return s
+    return 1 + .06*wet(d)
+
+def seed_motion(d):
+    sh, dy = 0.0, 0.0
+    for h in SEED_HITS:                               # 빗방울 맞고 움찔
+        if 0 <= d - h < 8: dy += keyed(d - h, [(0, 5), (4, -1.5), (8, 0)]); sh += keyed(d - h, [(0, .04), (4, -.015), (8, 0)])
+    if SHAKE_F <= d < POP_F:
+        amp = .012 + .035*(d - SHAKE_F)/(POP_F - SHAKE_F)
+        sh += amp*(1 if (d//2) % 2 else -1)
+    if POP_F <= d < POP_F + 8: sh += keyed(d, [(POP_F, -.05), (POP_F + 4, .02), (POP_F + 8, 0)])
+    sqy = keyed(d, [(POP_F - 2, 1.0), (POP_F, .94), (POP_F + 4, 1.03), (POP_F + 8, 1.0)]) if POP_F - 2 <= d < POP_F + 8 else 1.0
+    return sh, dy, sqy
+
+def soil_wet(k, d):
+    w = ease(min(1, max(0, (d - 14)/80)))
+    if w <= 0: return
+    rg = cairo.RadialGradient(SX + 20, GY + 60, 20, SX + 20, GY + 60, 300)
+    rg.add_color_stop_rgba(0, .14, .08, .08, .5*w); rg.add_color_stop_rgba(1, 0, 0, 0, 0)
+    k.save(); k.rectangle(0, GY - 2, W, H); k.clip(); k.set_source(rg); k.paint(); k.restore()
 
 def seed_draw(k, d):
-    sc = seed_scale(d)
-    sh = 0.0
-    if SHAKE_F <= d < POP_F:                          # 꿈틀꿈틀, 점점 세게
-        amp = .012 + .035*(d - SHAKE_F)/(POP_F - SHAKE_F)
-        sh = amp*(1 if (d//2) % 2 else -1)
-    if POP_F <= d < POP_F + 8: sh = keyed(d, [(POP_F, -.05), (POP_F + 4, .02), (POP_F + 8, 0)])
-    sqy = keyed(d, [(POP_F - 2, 1.0), (POP_F, .94), (POP_F + 4, 1.03), (POP_F + 8, 1.0)]) if POP_F - 2 <= d < POP_F + 8 else 1.0
-    # 젖은 흙 자국
-    w = wet(d)
-    if w > 0:
-        rg = cairo.RadialGradient(SX, SY, 20, SX, SY, 330)
-        rg.add_color_stop_rgba(0, .16, .1, .1, .55*w); rg.add_color_stop_rgba(1, 0, 0, 0, 0); k.set_source(rg); k.paint()
-    k.save(); k.translate(SX, SY); k.rotate(.3 + sh); k.scale(sc/sqy**.5, sc*sqy)
+    sc = seed_scale(d); sh, dy, sqy = seed_motion(d); w = wet(d)
+    k.save(); k.translate(SX, SY + dy); k.rotate(SANG + sh); k.scale(sc/sqy**.5, sc*sqy)
     base = mixh('#e2b45c', '#c99848', w*.5); shade = mixh('#b98339', '#9c6c2e', w*.5)
-    cel_shape(k, None, base, shade, off=(14, -16), rim='#fbe3a2', rim_off=(-8, 10), sp=SHELL)
+    cel_shape(k, None, base, shade, off=(8, -9), rim='#fbe3a2', rim_off=(-5, 6), sp=SHELL)
     k.save(); path(k, SHELL); k.clip()
     for i in range(6):
         x0 = -36*L_ + i*14*L_
-        k.set_source_rgba(*hexc('#c99a4a', .8)); ribbon(k, cr([(x0, -26*L_), (x0+4*L_, 0), (x0, 26*L_)], n=8), 3.2, seed=390+i)
-    if w > .3:                                        # 물기 반짝임
-        k.set_source_rgba(1, 1, 1, .55*(w - .3)/.7); ribbon(k, cr([(-30*L_, -22*L_), (-10*L_, -29*L_), (10*L_, -29*L_)], n=8), 6, t0=.3, t1=.4, seed=388)
+        k.set_source_rgba(*hexc('#c99a4a', .8)); ribbon(k, cr([(x0, -26*L_), (x0+4*L_, 0), (x0, 26*L_)], n=8), 2.2, seed=390+i)
+    k.set_source_rgba(1, 1, 1, .35 + .4*w); ribbon(k, cr([(-30*L_, -22*L_), (-10*L_, -29*L_), (10*L_, -29*L_)], n=8), 4.5, t0=.3, t1=.4, seed=388)
     k.restore()
-    ink_closed(k, SHELL, 4.0, 395, 2)
-    cf = min(1, max(0, (d - CRACK_F)/(POP_F - CRACK_F)))   # 금이 오른쪽 끝에서부터 번진다
+    ink_closed(k, SHELL, 3.0, 395, 2)
+    cf = min(1, max(0, (d - CRACK_F)/(POP_F - CRACK_F)))
     if cf > 0:
         full = cr(CRACK, n=6); m = max(3, int(round(cf*len(full))))
         op = 1 + .8*min(1, max(0, (d - POP_F)/6))
-        k.set_source_rgba(*hexc('#3b2622')); ribbon(k, full[:m], 5*op, t0=.05, t1=.6, seed=396)
-        k.set_source_rgba(*hexc('#f3e6c0')); ribbon(k, full[:m] + np.array([0, 4]), 2.2, t0=.1, t1=.6, seed=397)
+        k.set_source_rgba(*hexc('#3b2622')); ribbon(k, full[:m], 3.6*op, t0=.05, t1=.6, seed=396)
+        k.set_source_rgba(*hexc('#f3e6c0')); ribbon(k, full[:m] + np.array([0, 3]), 1.6, t0=.1, t1=.6, seed=397)
     k.restore()
-    return sc
+    for h in SEED_HITS:                               # 씨앗 위에서 톡 튀는 물
+        t = d - h
+        if not 0 <= t < 6: continue
+        a = 1 - t/6; hx, hy = SX - 10, SY - 34*L_ + 4
+        for j, dx in enumerate((-1.2, -.5, .5, 1.2)):
+            k.set_source_rgba(*hexc('#eef3f8')[:3], .9*a)
+            ribbon(k, cr([(hx + dx*6, hy), (hx + dx*(12 + t*5), hy - 8 - t*4), (hx + dx*(18 + t*7), hy - 12 - t*3)], n=5), 2.6, t0=0, t1=.6, seed=470+j)
+            k.arc(hx + dx*(20 + t*8), hy - 16 - t*2 + t*t*.8, 2.8, 0, 2*math.pi); k.fill()
 
-def root_draw(k, d, sc):
+def poop_lip(k, d):
+    """처음엔 씨앗 아랫부분이 똥에 묻혀 있다가, 비에 씻겨 드러난다."""
+    a = 1 - ease(min(1, d/76))
+    if a <= 0: return
+    q = np.random.default_rng(417); sink = 12*a
+    pts = [(SX + 70*L_*math.cos(t)*q.uniform(.9, 1.1), SY + 22*L_ - 4 + sink + 18*L_*math.sin(t)*q.uniform(.85, 1.15)) for t in np.linspace(0, 2*math.pi, 11)[:-1]]
+    sp = cr(pts, n=6, closed=True)
+    k.push_group()
+    cel_shape(k, None, '#ece8de', '#c9c2cc', off=(4, -5), rim='#ffffff', rim_off=(-2, 3), sp=sp)
+    k.set_source_rgba(*hexc('#6f6060', .7)); k.arc(SX - 30*L_, SY + 22*L_ + sink, 8, 0, 2*math.pi); k.fill()
+    ink_closed(k, sp, 2.0, 418, 2)
+    k.pop_group_to_source(); k.paint_with_alpha(a)
+
+def root_draw(k, d):
     g = ease(min(1, max(0, (d - POP_F)/(ROOT_END - POP_F))))**.8
     if g <= 0: return
-    pts = (ROOT - [SX, SY])*sc + [SX, SY]
-    m = max(4, int(round(g*len(pts))))
-    rp = pts[:m].copy()
-    ss = np.linspace(0, 1, m)
-    rp[:, 0] += 6*np.sin(d*.5)*ss**2*(1 - g*.7)       # 뿌리 끝이 길을 더듬는다
-    wid = np.linspace(22*(.6 + .4*g), 6 + 8*(1 - g), m)
+    m = max(4, int(round(g*len(ROOT)))); rp = ROOT[:m].copy(); ss = np.linspace(0, 1, m)
+    rp[:, 0] += 5*np.sin(d*.5)*ss**2*(1 - g*.7)
+    wid = np.linspace(15*(.6 + .4*g), 4 + 6*(1 - g), m)
     k.set_source_rgba(*hexc('#f7f0dc')); ribbon(k, rp, wid[0], wid[-1], t0=.02, t1=.45, seed=398)
-    k.set_source_rgba(*hexc('#d8cba8')); ribbon(k, rp + np.array([5, 0]), wid[0]*.3, 2, t0=.02, t1=.5, seed=399)
+    k.set_source_rgba(*hexc('#d8cba8')); ribbon(k, rp + np.array([4, 0]), wid[0]*.3, 1.5, t0=.02, t1=.5, seed=399)
     A, B, _ = tube(rp, wid, 400)
-    k.set_source_rgba(*INK); ribbon(k, A, 2.2, t0=.05, t1=.3, seed=401); ribbon(k, B, 2.4, t0=.05, t1=.3, seed=402)
-    h = min(1, max(0, (d - 128)/12))                  # 뿌리털
-    q = np.random.default_rng(403)
+    k.set_source_rgba(*INK); ribbon(k, A, 1.8, t0=.05, t1=.3, seed=401); ribbon(k, B, 2.0, t0=.05, t1=.3, seed=402)
+    h = min(1, max(0, (d - ROOT_END + 10)/12)); q = np.random.default_rng(403)
     for i in range(10):
-        j = int(q.integers(4, len(ROOT)-2)); side = A if i % 2 else B; L = q.uniform(10, 18); nz = q.normal(0, 2, 2)
+        j = int(q.integers(5, len(ROOT)-2)); side = A if i % 2 else B; L = q.uniform(8, 14); nz = q.normal(0, 2, 2)
         if j >= m - 2 or h <= 0: continue
         p0 = side[j]; dv = side[j] - rp[j]; dv /= np.linalg.norm(dv) + 1e-9
-        k.set_source_rgba(*hexc('#f7f0dc', .9)); ribbon(k, np.array([p0, p0 + dv*L*h + nz*h]), 1.4, t0=.1, t1=.7, seed=403+i)
+        k.set_source_rgba(*hexc('#f7f0dc', .9)); ribbon(k, np.array([p0, p0 + dv*L*h + nz*h]), 1.1, t0=.1, t1=.7, seed=403+i)
+
+def sprout_draw(k, d):
+    """싹: 갈고리처럼 고개를 숙인 채 위로 밀고 올라온다. 끝에는 접힌 떡잎."""
+    g = ease(min(1, max(0, (d - SPROUT_F)/(N - 2 - SPROUT_F))))
+    if g <= 0: return
+    bx, by = SB; Hs = 12 + 150*g; hook = 1 - .35*g
+    nod = 0.0
+    for h in SPROUT_HITS:
+        if 0 <= d - h < 10: nod += keyed(d - h, [(0, 14), (4, -5), (10, 0)])
+    sway = 3*math.sin(d*.35)
+    pts = [(bx, by + 4), (bx + 8, by - Hs*.45), (bx + 4 + sway*.5, by - Hs), (bx - 16*hook + sway + nod*.4, by - Hs - 14*hook), (bx - 30*hook + sway + nod, by - Hs + 6*hook + nod*.6)]
+    if g < .25: pts = pts[:3]
+    sp = cr(pts, n=10)
+    wid = np.linspace(13, 10, len(sp))
+    k.set_source_rgba(*hexc('#c9dc8e')); ribbon(k, sp, 13, 10, t0=.02, t1=.05, seed=480)
+    k.set_source_rgba(*hexc('#a3bf6a')); ribbon(k, sp + np.array([4, 0]), 4, 3, t0=.05, t1=.1, seed=481)
+    A, B, _ = tube(sp, wid, 482)
+    k.set_source_rgba(*INK); ribbon(k, A, 1.8, t0=.05, t1=.15, seed=483); ribbon(k, B, 2.0, t0=.05, t1=.15, seed=484)
+    if g >= .25:                                      # 접힌 떡잎 (아직 씨껍질 조각을 모자처럼 쓰고 있다)
+        tx, ty = sp[-1]; d_ = sp[-1] - sp[-4]; ang = math.atan2(d_[1], d_[0])
+        leaf_ = rot(cr([(0, -7), (14, -9), (26, -3), (30, 4), (18, 9), (4, 7)], n=8, closed=True), ang, tx, ty)
+        cel_shape(k, None, '#b3d06e', '#8fb259', off=(3, -3), sp=leaf_); ink_closed(k, leaf_, 1.8, 485, 1)
+        cap = rot(cr([(16, -11), (30, -8), (36, 2), (30, 10), (22, 4)], n=6, closed=True), ang, tx, ty)
+        cel_shape(k, None, '#d9a955', '#b07c35', off=(3, -3), sp=cap); ink_closed(k, cap, 1.8, 486, 1)
 
 def pop_lines(k, d):
     if not POP_F <= d < POP_F + 8: return
-    a = 1 - (d - POP_F)/8; ox, oy = 1136, 872; r0 = 26 + (d - POP_F)*5
-    for i, ang in enumerate([-1.3, -.7, -.1, .5]):
+    a = 1 - (d - POP_F)/8; ox, oy = at_seed(40*L_, -6*L_); r0 = 18 + (d - POP_F)*4
+    for i, ang in enumerate([-1.9, -1.2, -.5, .2]):
         k.set_source_rgba(*hexc('#fff4cf')[:3], a)
-        ribbon(k, np.array([(ox + r0*math.cos(ang), oy + r0*math.sin(ang)), (ox + (r0 + 24)*math.cos(ang), oy + (r0 + 24)*math.sin(ang))]), 4, t0=.1, t1=.6, seed=450+i)
+        ribbon(k, np.array([(ox + r0*math.cos(ang), oy + r0*math.sin(ang)), (ox + (r0 + 18)*math.cos(ang), oy + (r0 + 18)*math.sin(ang))]), 3.2, t0=.1, t1=.6, seed=450+i)
 
-# ------------------------------------------------------------------ 땅 위의 똥: 빗물에 젖어 퍼진다
+# ------------------------------------------------------------------ 땅 위의 똥: 빗물에 씻겨 옅어지고 씨앗이 드러난다
 POOP_HITS = [8, 22]
 def poop_draw(k, d):
     q2 = np.random.default_rng(415)
     ang_ = np.linspace(0, 2*math.pi, 15)[:-1]
     rad_ = 1 + q2.uniform(-.18, .22, len(ang_))
-    soak = ease(min(1, d/70))
+    soak = ease(min(1, d/90))
     hit = 0.0
     for h in POOP_HITS:
         if 0 <= d - h < 6: hit = max(hit, 1 - (d - h)/6)
-    rx = 120*(1 + .07*soak + .04*hit); ry = 26*(1 - .12*soak - .1*hit)
-    splat = cr([(SX + rx*r_*math.cos(t), GY - 34 + 6*soak + ry*r_*math.sin(t) - 10*(1 - .3*soak)*max(0, -math.sin(t))) for t, r_ in zip(ang_, rad_)], n=6, closed=True)
-    for i, (x0, x1) in enumerate([(905, 892), (1118, 1136), (1060, 1066)]):   # 녹아 흘러내린 자국이 점점 길어진다
-        L = .35 + .65*soak
-        k.set_source_rgba(*hexc('#e4dfd4', .75)); ribbon(k, cr([(x0, GY-28), (x0 + (x1-x0)*L*.5, GY-28 + 11*L), (x0 + (x1-x0)*L, GY-28 + 22*L)], n=6), 9, 4, t0=0, t1=.6, seed=410+i)
-    cel_shape(k, None, mixh('#ece8de', '#ddd6c8', soak), '#bdb6c6', off=(6, -8), rim='#ffffff', rim_off=(-3, 4), sp=splat)
+    rx = 175*(1 + .12*soak + .04*hit); ry = 34*(1 - .25*soak - .1*hit)
+    cy0 = GY - 30 + 8*soak
+    splat = cr([(PX + rx*r_*math.cos(t), cy0 + ry*r_*math.sin(t) - 12*(1 - .5*soak)*max(0, -math.sin(t))) for t, r_ in zip(ang_, rad_)], n=6, closed=True)
+    al = 1 - .55*soak
+    for i, (x0, x1) in enumerate([(PX - 150, PX - 175), (PX + 150, PX + 180), (PX + 60, PX + 70)]):
+        L = .3 + .7*soak
+        k.set_source_rgba(*hexc('#e4dfd4')[:3], .7*al); ribbon(k, cr([(x0, GY-22), (x0 + (x1-x0)*L*.5, GY-22 + 10*L), (x0 + (x1-x0)*L, GY-22 + 20*L)], n=6), 10, 4, t0=0, t1=.6, seed=410+i)
+    k.push_group()
+    cel_shape(k, None, '#ece8de', '#bdb6c6', off=(6, -8), rim='#ffffff', rim_off=(-3, 4), sp=splat)
     k.save(); path(k, splat); k.clip()
-    for i, (cx, cy, rx_, ry_) in enumerate([(985, GY-42, 34, 10), (1040, GY-36, 22, 8), (1070, GY-46, 12, 5)]):
+    for i, (cx, cy, rx_, ry_) in enumerate([(PX - 110, GY-36, 30, 9), (PX + 95, GY-32, 24, 8), (PX + 135, GY-40, 12, 5)]):
         pts = [(cx + rx_*q2.uniform(.7, 1.2)*math.cos(t), cy + 6*soak + ry_*q2.uniform(.7, 1.3)*math.sin(t)) for t in np.linspace(0, 2*math.pi, 8)[:-1]]
-        k.set_source_rgba(*hexc('#6f6060', .85 - .25*soak)); path(k, cr(pts, n=5, closed=True)); k.fill()
-    for i, (x, y) in enumerate([(960, GY-30), (1022, GY-46), (1098, GY-32)]):
-        seed_dot(k, x, y + 6*soak, 5.5, ang=q2.uniform(0, 3))
+        k.set_source_rgba(*hexc('#6f6060', .85 - .35*soak)); path(k, cr(pts, n=5, closed=True)); k.fill()
+    for i, (x, y) in enumerate([(PX - 140, GY-26), (PX + 112, GY-44), (PX + 150, GY-28)]):   # 다른 작은 씨앗들
+        seed_dot(k, x, y + 6*soak, 5, ang=q2.uniform(0, 3))
     k.restore()
     ink_closed(k, splat, 2.4, 399, 3)
-    for h in POOP_HITS:                               # 똥 위로 떨어진 큰 빗방울: 왕관처럼 튄다
+    k.pop_group_to_source(); k.paint_with_alpha(al)
+    for h in POOP_HITS:
         t = d - h
         if not 0 <= t < 6: continue
-        a = 1 - t/6; hx, hy = (1000 if h == 8 else 1052), GY - 44
+        a = 1 - t/6; hx, hy = (PX - 100 if h == 8 else PX + 110), GY - 44
         for j, dx in enumerate((-1.2, -.5, .5, 1.2)):
             k.set_source_rgba(*hexc('#eef3f8')[:3], .9*a)
             ribbon(k, cr([(hx + dx*8, hy), (hx + dx*(14 + t*5), hy - 10 - t*4), (hx + dx*(20 + t*8), hy - 16 - t*3)], n=5), 3, t0=0, t1=.6, seed=460+j)
@@ -232,7 +285,7 @@ def rain_layer(f, puddles):
         rc.set_source_rgba(.93, .95, 1, a); rc.set_line_width(lw); rc.move_to(x_, y); rc.line_to(x_ - L*.15, y + L); rc.stroke()
     for x, y, rx, t0 in SPL:                          # 땅에 떨어져 튀는 물: 고리가 퍼지며 사라짐
         t = (f - t0) % 24
-        if t >= 7 or 870 < x < 1150: continue
+        if t >= 7 or SX - 200 < x < SX + 200: continue
         a = 1 - t/7; r = rx*(.4 + .12*t)
         rc.save(); rc.translate(x, y); rc.scale(1, .28); rc.set_source_rgba(.89, .91, .94, .75*a); rc.set_line_width(2.4); rc.arc(0, 0, r, 0, 2*math.pi); rc.stroke(); rc.restore()
         if t < 3:
@@ -257,8 +310,8 @@ def frame(f):
     bg, puddles = G['layers']
     d = f - f % 2
     cs, k = new(2)
-    seedw = seed_draw(k, d); root_draw(k, d, seedw); pop_lines(k, d)
-    drops(k, d); poop_draw(k, d)
+    soil_wet(k, d); drops(k, d); root_draw(k, d)
+    poop_draw(k, d); sprout_draw(k, d); seed_draw(k, d); poop_lip(k, d); pop_lines(k, d)
     cp, ca = cel_down(cs)
     img = over(bg, cp, ca)
     rs, bs = rain_layer(f, puddles)
@@ -272,40 +325,28 @@ def frame(f):
 # ------------------------------------------------------------------ 소리
 SR = 48000
 def render_audio(fn):
+    """자연의 소리만: 부드러운 빗소리, 빗방울 톡톡, 껍질이 갈라지는 작은 소리. 음악은 없다."""
     n = int(SR*N/FPS); t = np.arange(n)/SR; out = np.zeros(n)
     rng = np.random.default_rng(13)
     def lp(x, k_): return np.convolve(x, np.ones(k_)/k_, 'same')
-    def env(a, d_, L):
-        e = np.ones(L); A = max(1, int(a*SR)); D = max(1, int(d_*SR))
-        e[:A] = np.linspace(0, 1, A); e[-D:] *= np.linspace(1, 0, D); return e
     def place(sig, t0, gain):
         i = int(t0*SR); j = min(n, i + len(sig)); out[i:j] += sig[:j-i]*gain
-    # 비: 땅 위에서는 쏴아 밝게, 카메라가 땅속으로 내려가면 먹먹하게
+    def tap(L_s, decay, smooth):                       # 물방울 하나: 짧고 둥근 '톡'
+        L = int(L_s*SR); x = lp(rng.standard_normal(L), smooth)*np.exp(-np.arange(L)/(SR*decay)); return x/np.abs(x).max()
+    # 빗소리: 고르게 '사아아' (거친 고음은 걸러냄) + 아주 성긴 빗방울
     wn = rng.standard_normal(n)
-    bright = wn - lp(wn, 6); dark = lp(wn, 60)
-    ticks = lp(rng.standard_normal(n)*(rng.uniform(size=n) < .004), 3)*6
-    u = np.array([ease(min(1, max(0, (tt*FPS - 30)/72))) for tt in t[::480]]); u = np.interp(np.arange(n), np.arange(0, n, 480), u)
-    out += (bright*.11 + ticks*.25)*(1 - .85*u) + dark*(.25 + .35*u)
-    rb = lp(np.cumsum(rng.standard_normal(int(2.2*SR))), 400); rb /= np.abs(rb).max()   # 먼 천둥
-    place(rb*env(.4, 1.4, len(rb)), .15, .3)
-    for h in POOP_HITS:                                                                   # 똥 위로 투둑
-        L = int(.04*SR); s_ = rng.standard_normal(L)*np.exp(-np.arange(L)/(SR*.006))
-        place(s_, h/FPS, .35)
-    for a in ARRIVALS:                                                                    # 똑... 씨앗이 물을 머금는 소리
-        if a >= N: continue
-        L = int(.12*SR); tt = np.arange(L)/SR; fr = 900 - 2200*tt
-        place(np.sin(2*math.pi*np.cumsum(fr)/SR)*np.exp(-tt/.03), a/FPS, .05 + .05*(a > SWELL0))
-    for d in range(SHAKE_F, POP_F, 4):                                                     # 꿈틀 (작은 삐걱)
-        L = int(.06*SR); tt = np.arange(L)/SR
-        place(np.sin(2*math.pi*np.cumsum(np.linspace(260, 200, L))/SR)*env(.01, .04, L)*(1 + .4*rng.standard_normal(L)), d/FPS, .06)
-    for d in range(CRACK_F, POP_F, 3):                                                     # 금이 가는 소리 (짧은 딱딱)
-        L = int(.015*SR); place(rng.standard_normal(L)*np.exp(-np.arange(L)/(SR*.002)), d/FPS, .18)
-    L = int(.08*SR); tt = np.arange(L)/SR                                                   # 톡!
-    place(np.sin(2*math.pi*1300*tt)*np.exp(-tt/.012) + rng.standard_normal(L)*np.exp(-tt/.003)*.6, POP_F/FPS, .45)
-    L = int((ROOT_END - POP_F + 10)/FPS*SR); tt = np.arange(L)/SR                         # 뿌리가 자라는 반짝임
-    sh = sum(np.sin(2*math.pi*np.cumsum(np.linspace(f0, f0*1.5, L))/SR)*g for f0, g in [(880, 1), (1320, .6), (1760, .35)])
-    sh *= env(.15, .5, L)*(.6 + .4*np.sin(2*math.pi*7*tt))
-    place(sh, (POP_F + 1)/FPS, .05)
+    hiss = lp(wn, 10) - lp(wn, 120)
+    hiss *= .9 + .1*np.sin(2*math.pi*t*.23)
+    out += hiss*.12 + lp(wn, 200)*.6
+    for i in range(int(N/FPS*14)):
+        place(tap(.03, .006, 6), rng.uniform(0, N/FPS), rng.uniform(.015, .05))
+    for h in POOP_HITS + SEED_HITS + SPROUT_HITS:      # 가까이 떨어지는 굵은 빗방울
+        place(tap(.05, .01, 5), h/FPS, .18)
+    for d in range(SHAKE_F, POP_F, 4):                  # 꿈틀: 흙이 사각
+        place(tap(.04, .012, 3), d/FPS, .05)
+    for d in range(CRACK_F, POP_F, 3):                  # 금 가는 소리
+        place(tap(.015, .002, 1), d/FPS, .09)
+    place(tap(.05, .006, 2), POP_F/FPS, .22)            # 톡
     out[:int(.1*SR)] *= np.linspace(0, 1, int(.1*SR)); out[-int(.2*SR):] *= np.linspace(1, .5, int(.2*SR))
     out = np.tanh(out*1.2)*.8
     st = np.stack([out, out], 1)
