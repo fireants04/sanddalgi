@@ -10,6 +10,7 @@
 
 | 파일 | 내용 |
 |---|---|
+| **`video/sanddalgi.mp4`** | **최종본: 컷 1~9를 이어 붙인 완성 영상 (약 64초, 2048×1152, 24fps, 소리 포함)** |
 | `stills/cut1.png` ~ `cut9.png` | 9컷 시안 (2048×1152) |
 | `stills/전체시안.png` | 9컷을 한 장에 모은 것 |
 | `video/cut1.mp4` | 컷 1 "도착" 영상 (7초, 24fps, 소리 포함) |
@@ -36,7 +37,7 @@ pip install numpy opencv-python-headless pycairo
 python3 cuts.py 1 2 3 4 5 6 7 8 9
 ```
 
-컷 2 영상 다시 만들기 (2~3분 걸림):
+컷 영상 다시 만들기 (컷마다 2~7분 걸림):
 
 ```bash
 python3 video_cut1.py
@@ -48,6 +49,12 @@ python3 video_cut6.py
 python3 video_cut7.py
 python3 video_cut8.py
 python3 video_cut9.py
+```
+
+컷 1~9를 이어 붙여 최종본 만들기:
+
+```bash
+python3 make_final.py
 ```
 
 ## 코드 구성
@@ -64,6 +71,7 @@ python3 video_cut9.py
 | `video_cut6.py` | 컷 6 클라이맥스(봉오리, 멈춤, 꽃 한 송이 클로즈업으로 피어남, 연달아 피는 꽃, 금빛 햇살과 꽃가루, 벌)와 자연음 합성 |
 | `video_cut7.py` | 컷 7 애니메이션(꽃잎이 흩날리고 열매가 맺혀 빨갛게 익음, 햇빛 반짝)과 자연음 합성 |
 | `video_cut8.py` | 컷 8 애니메이션(날아와 앉고, 가시를 피해 깡충, 산딸기를 콕 따 먹음)과 자연음 합성 |
+| `make_final.py` | 컷 1~9 영상을 차례로 이어 붙여 최종본 `video/sanddalgi.mp4`를 만듦 (컷 경계의 소리만 아주 짧게 페이드) |
 | `video_cut9.py` | 컷 9 애니메이션(노을 속으로 날아가며 "퐁", 씨앗 똥이 언덕에 떨어짐, 종이색→검정 페이드)과 자연음 합성 |
 
 참새나 산딸기 모양을 `lib.py`에서 고치면 모든 컷에 함께 반영됩니다.
