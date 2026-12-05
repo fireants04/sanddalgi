@@ -18,6 +18,7 @@
 | `video/cut4.mp4` | 컷 4 "싹" 영상 (7초, 24fps, 소리 포함) |
 | `video/cut5.mp4` | 컷 5 "덤불" 영상 (9초, 24fps, 소리 포함) |
 | `video/cut6.mp4` | 컷 6 "꽃" 영상 (8초, 24fps, 소리 포함) |
+| `video/cut7.mp4` | 컷 7 "열매" 영상 (8초, 24fps, 소리 포함) |
 
 ## 다시 그리기
 
@@ -42,6 +43,7 @@ python3 video_cut3.py
 python3 video_cut4.py
 python3 video_cut5.py
 python3 video_cut6.py
+python3 video_cut7.py
 ```
 
 ## 코드 구성
@@ -56,5 +58,6 @@ python3 video_cut6.py
 | `video_cut4.py` | 컷 4 애니메이션(싹이 고개를 들고 떡잎·첫 잎을 펼침, 아침 햇살)과 자연음 합성 |
 | `video_cut5.py` | 컷 5 타임랩스(낮·밤·소나기, 줄기가 뻗어 덤불이 됨, 새가 지나감)와 자연음 합성 |
 | `video_cut6.py` | 컷 6 클라이맥스(봉오리, 멈춤, 연달아 피는 꽃, 금빛 햇살과 꽃가루, 벌)와 자연음 합성 |
+| `video_cut7.py` | 컷 7 애니메이션(꽃잎이 흩날리고 열매가 맺혀 빨갛게 익음, 햇빛 반짝)과 자연음 합성 |
 
 참새나 산딸기 모양을 `lib.py`에서 고치면 모든 컷에 함께 반영됩니다.
