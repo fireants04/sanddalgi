@@ -135,7 +135,11 @@ def draw_bees(k, f):
         if fast:
             dirx = -1 if which == 1 else 1
             speed_lines(k, [(x - dirx*(50*s) - (60 if dirx > 0 else 0), y - 6*s, 60), (x - dirx*(50*s) - (50 if dirx > 0 else 0), y + 4*s, 50)], col='#fff6dc', a=.7, seed=66 + which)
+        k.save()
+        if which == 1:                                # 오른쪽에서 오는 벌은 좌우를 뒤집어 머리가 꽃 쪽(왼쪽)을 보게
+            k.translate(x, 0); k.scale(-1, 1); k.translate(-x, 0)
         bee(k, x, y, s, ang, seed, wing=.35 if f % 2 == 0 else -.35)
+        k.restore()
 
 # ------------------------------------------------------------------ 합성
 def static_layers():
