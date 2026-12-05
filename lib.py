@@ -483,10 +483,17 @@ def seed_dot(k, x, y, r, ang=.5, crack=False):
     k.restore()
 
 # ------------------------------------------------------------------ 새
-def bird(k, BX, BY, SC, pose='perch', eye='open', tail_up=False, flip=False, legs=True, berry_in_beak=False, wing_phase=0.0, seed=0, sqx=1.0, sqy=1.0):
+def bird(k, BX, BY, SC, pose='perch', eye='open', tail_up=False, flip=False, legs=True, berry_in_beak=False, wing_phase=0.0, seed=0, sqx=1.0, sqy=1.0, rot=0.0, tail_ang=None):
     """동글동글한 참새. 원점은 발이 가지에 닿는 점. pose: perch | fly."""
     sx = -1 if flip else 1
-    def T(pts): return np.array([(BX + sx*x*SC*sqx, BY + y*SC*sqy) for x, y in pts])
+    cr_, sr_ = math.cos(rot), math.sin(rot)
+    def T(pts):
+        out = []
+        for x, y in pts:
+            x, y = x*sqx, y*sqy
+            x, y = x*cr_ - y*sr_, x*sr_ + y*cr_
+            out.append((BX + sx*x*SC, BY + y*SC))
+        return np.array(out)
     lw = SC/1.3
     def fly_wing(dx, dy, sc_, base, dark, stripe, sd):
         """깃털이 갈라진 날개: 첫째날개깃 5장 + 덮깃."""
@@ -517,17 +524,18 @@ def bird(k, BX, BY, SC, pose='perch', eye='open', tail_up=False, flip=False, leg
                 k.set_source_rgba(*hexc('#a96f66')); ribbon(k, toe, 3.4*lw, t0=0, t1=.5, seed=abs(fx*7+dx))
                 k.set_source_rgba(*INK); ribbon(k, toe, 1.2*lw, t0=.1, t1=.5, seed=abs(fx*7+dx)+1)
             k.set_source_rgba(*INK); ribbon(k, lp, 1.3*lw, t0=.1, t1=.1, seed=fx+51)
-    # 꼬리
-    if pose == 'fly' and tail_up:
-        tail = T([(-60, -60), (-108, -108), (-146, -142), (-158, -132), (-152, -114), (-114, -80), (-66, -36)])
-    elif pose == 'fly':
-        tail = T([(-60, -60), (-120, -80), (-160, -86), (-166, -72), (-160, -58), (-120, -48), (-66, -36)])
-    elif tail_up:
-        tail = T([(-52, -52), (-92, -96), (-128, -142), (-140, -150), (-128, -128), (-104, -84), (-70, -40)])
-    else:
-        tail = T([(-56, -56), (-92, -74), (-132, -92), (-148, -84), (-148, -66), (-112, -46), (-62, -30)])
-    tsp = cel_shape(k, tail, '#7a5340', '#4f3540', off=(8*sx, 8))
-    ink_closed(k, tsp, 2.6*lw, seed+61)
+    # 꼬리: 깃털 세 장이 겹쳐 끝이 뾰족하게 모인다. tail_ang = 수평에서 위로 들린 각도(라디안)
+    if tail_ang is None:
+        tail_ang = {('fly', False): .08, ('fly', True): .6, ('perch', False): .35, ('perch', True): .95}[('fly' if pose == 'fly' else 'perch', bool(tail_up))]
+    tb = np.array([-58.0, -46.0])
+    for i, (da, L, w, col, shc) in enumerate([(.16, 96, 24, '#6a4636', '#4a3040'), (-.16, 96, 24, '#6a4636', '#4a3040'), (0, 112, 30, '#7f5642', '#55394a')]):
+        a_ = tail_ang + da
+        u = np.array([-math.cos(a_), -math.sin(a_)]); v = np.array([-u[1], u[0]])
+        prof = [(0, -.5), (.45, -.52), (.78, -.3), (1.0, 0), (.78, .3), (.45, .52), (0, .5)]
+        fe = T([tuple(tb + u*L*pu + v*w*pv) for pu, pv in prof])
+        sp = cel_shape(k, fe, col, shc, off=(5*sx, 6), n=6)
+        k.set_source_rgba(*hexc('#b48a68', .9)); ribbon(k, T([tuple(tb + u*L*.12), tuple(tb + u*L*.55 + v*1.5), tuple(tb + u*L*.9)]), 1.6*lw, t0=.1, t1=.5, seed=seed+60+i)
+        ink_closed(k, sp, 2.3*lw, seed+61+i, 1)
     body = T([(30, -196), (72, -186), (98, -160), (104, -132), (98, -96), (80, -56), (50, -24), (10, -12),
               (-30, -20), (-62, -44), (-78, -82), (-72, -124), (-48, -168), (-12, -192)])
     bsp = cel_shape(k, body, '#a87556', '#755062', off=(14*sx, -16), rim='#f0cfa0', rim_off=(-5*sx, 6))
