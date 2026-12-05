@@ -196,7 +196,7 @@ def render_audio(fn):
     fs = sorted(F['open_t'] for c in SPEC for (_, _, _, fl) in c['nodes'] for F in fl)
     for ot in fs:                                     # 꽃잎이 펼쳐지는 아주 작은 사락
         L = int(.08*SR); s_ = lp(rng.standard_normal(L)*(rng.uniform(size=L) < .2), 6)*np.sin(np.linspace(0, math.pi, L))
-        place(s_/np.abs(s_).max(), ot/FPS, .03)
+        place(s_/np.abs(s_).max(), ot/FPS, .008)
     for which, f0, base in ((1, BEE1, 230), (2, BEE2, 260)):   # 벌 붕붕: 가까워질수록 크게
         i0 = int(f0/FPS*SR); L = n - i0; tt = np.arange(L)/SR
         ph = 2*math.pi*np.cumsum(base + 12*np.sin(2*math.pi*3*tt) + 4*rng.standard_normal(L).cumsum()/SR*0)/SR
