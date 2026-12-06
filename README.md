@@ -23,10 +23,6 @@
 | `video/cut8.mp4` | 컷 8 "다시 만나다" 영상 (6초, 24fps, 소리 포함) |
 | `video/cut9.mp4` | 컷 9 "다시, 처음" 영상 (5초, 24fps, 소리 포함) |
 
-## 함께 있는 작업
-
-- [`dandy_onyul_intro/`](dandy_onyul_intro/LOG.md): DANDY ONYUL 채널 인트로(5초)와 작업 기록
-
 ## 다시 그리기
 
 Python 3과 아래 라이브러리가 필요합니다. 영상을 만들려면 ffmpeg도 필요합니다.
