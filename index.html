@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>산딸기 — 손그림 스타일 단편 애니메이션</title>
+<meta name="description" content="참새의 '퐁' 속 산딸기 씨앗이 자라 꽃을 피우고 열매를 맺는 64초 단편. 그림과 소리 모두 Python 코드로 만들었습니다.">
+<meta property="og:title" content="산딸기">
+<meta property="og:description" content="자연은 그렇게 돌고 돕니다. 64초 손그림 스타일 단편 애니메이션">
+<meta property="og:image" content="thumbs/final.jpg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap">
+<style>
+:root{--paper:#f4ecda;--ink:#3b2a22;--soft:#7a6553;--berry:#c8303a;--leaf:#5f8a45}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:'Gowun Batang',serif;line-height:1.6;
+  background-image:radial-gradient(1200px 600px at 15% -10%,rgba(255,250,236,.9),transparent 70%),radial-gradient(900px 500px at 100% 0,rgba(200,48,58,.06),transparent 70%)}
+main{max-width:1100px;margin:0 auto;padding:48px 20px 64px}
+h1{font-size:clamp(40px,7vw,64px);margin:0;letter-spacing:.04em}
+.lead{font-size:clamp(17px,2.4vw,20px);color:var(--soft);margin:6px 0 28px}
+.film{border-radius:14px;overflow:hidden;box-shadow:0 18px 40px rgba(70,40,20,.25);background:#000}
+video{display:block;width:100%;height:auto;background:#000}
+.meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--soft);font-size:15px;margin:14px 2px 0}
+.meta a{color:var(--ink)}
+h2{font-size:28px;margin:56px 0 6px}
+.sub{color:var(--soft);margin:0 0 20px;font-size:16px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+@media (max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:560px){.grid{grid-template-columns:1fr}}
+.cut{background:rgba(255,252,244,.7);border-radius:12px;overflow:hidden;box-shadow:0 6px 18px rgba(70,40,20,.14)}
+.cut p{margin:0;padding:10px 14px 12px;font-size:16px}
+.cut b{color:var(--berry);margin-right:6px}
+.cut small{color:var(--soft);float:right}
+footer{margin-top:56px;color:var(--soft);font-size:14px;border-top:1px solid rgba(59,42,34,.15);padding-top:16px}
+footer a{color:var(--ink)}
+</style>
+</head>
+<body>
+<main>
+  <h1>산딸기</h1>
+  <p class="lead">참새가 무심코 남긴 "퐁" 속의 씨앗이 자라 꽃을 피우고 열매를 맺고,<br>그 열매를 다시 참새가 먹습니다. 자연은 그렇게 돌고 돕니다.</p>
+
+  <div class="film">
+    <video controls playsinline preload="metadata" poster="thumbs/final.jpg" src="video/sanddalgi.mp4"></video>
+  </div>
+  <div class="meta">
+    <span>약 64초 · 2048×1152 · 소리 포함</span>
+    <a href="video/sanddalgi.mp4" download>영상 내려받기</a>
+  </div>
+
+  <h2>컷별로 보기</h2>
+  <p class="sub">아홉 개의 장면을 따로 볼 수 있어요.</p>
+  <div class="grid" id="grid"></div>
+
+  <footer>
+    그림과 소리를 모두 Python 코드로 만들었습니다. 이미지 생성 AI, 이미지 파일, 음원 샘플은 쓰지 않았어요.
+    · <a href="https://github.com/fireants04/sanddalgi">소스 코드 (GitHub)</a>
+  </footer>
+</main>
+<script>
+const CUTS = [['도착', '7초'], ['선물', '5초'], ['씨앗', '6초'], ['싹', '7초'], ['덤불', '9초'],
+              ['꽃', '11초'], ['열매', '8초'], ['다시 만나다', '6초'], ['다시, 처음', '5초']];
+const grid = document.getElementById('grid');
+CUTS.forEach(([name, len], i) => {
+  const n = i + 1, el = document.createElement('div'); el.className = 'cut';
+  el.innerHTML = `<video controls playsinline preload="none" poster="thumbs/cut${n}.jpg" src="video/cut${n}.mp4"></video>
+                  <p><b>컷 ${n}</b>${name}<small>${len}</small></p>`;
+  grid.appendChild(el);
+});
+// 한 번에 하나만 재생
+document.addEventListener('play', e => document.querySelectorAll('video').forEach(v => { if (v !== e.target) v.pause(); }), true);
+</script>
+</body>
+</html>

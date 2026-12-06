@@ -6,6 +6,10 @@
 
 이야기와 연출 기획은 [PROMPT.md](PROMPT.md)에 있습니다.
 
+## 바로 보기
+
+브라우저 재생 페이지: https://fireants04.github.io/sanddalgi/ (최종본과 컷 1~9)
+
 ## 지금 있는 것
 
 | 파일 | 내용 |
